@@ -1,0 +1,170 @@
+ptc-site/
+│── index.php
+│── login.php
+│── register.php
+│── dashboard.php
+│── view_ads.php
+│── withdraw.php
+│── admin/
+│    ├── dashboard.php
+│    ├── add_ads.php
+│── config.php
+│── db.php
+
+CREATE DATABASE ptc;
+
+USE ptc;
+
+CREATE TABLE users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(50),
+    email VARCHAR(100),
+    password VARCHAR(255),
+    balance FLOAT DEFAULT 0,
+    referrals INT DEFAULT 0
+);
+
+CREATE TABLE ads (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    title VARCHAR(100),
+    url TEXT,
+    reward FLOAT,
+    duration INT
+);
+
+CREATE TABLE clicks (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT,
+    ad_id INT,
+    clicked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+<?php
+$conn = new mysqli("localhost", "root", "", "ptc");
+
+if ($conn->connect_error) {
+    die("Connection failed: " . $conn->connect_error);
+}
+?>
+<?php
+include 'db.php';
+
+if ($_POST) {
+    $user = $_POST['username'];
+    $email = $_POST['email'];
+    $pass = password_hash($_POST['password'], PASSWORD_DEFAULT);
+
+    $conn->query("INSERT INTO users (username, email, password) 
+                  VALUES ('$user','$email','$pass')");
+
+    echo "Registered successfully!";
+}
+?>
+
+<form method="POST">
+<input name="username" placeholder="Username" required>
+<input name="email" placeholder="Email" required>
+<input name="password" type="password" required>
+<button type="submit">Register</button>
+</form>
+
+<?php
+session_start();
+include 'db.php';
+
+if ($_POST) {
+    $email = $_POST['email'];
+    $pass = $_POST['password'];
+
+    $result = $conn->query("SELECT * FROM users WHERE email='$email'");
+    $user = $result->fetch_assoc();
+
+    if (password_verify($pass, $user['password'])) {
+        $_SESSION['user'] = $user['id'];
+        header("Location: dashboard.php");
+    }
+}
+?>
+
+<form method="POST">
+<input name="email" placeholder="Email">
+<input name="password" type="password">
+<button>Login</button>
+</form>
+<?php
+session_start();
+include 'db.php';
+
+$id = $_SESSION['user'];
+$user = $conn->query("SELECT * FROM users WHERE id=$id")->fetch_assoc();
+?>
+
+<h2>Welcome</h2>
+<p>Balance: $<?php echo $user['balance']; ?></p>
+
+<a href="view_ads.php">View Ads</a>
+<a href="withdraw.php">Withdraw</a>
+<?php
+session_start();
+include 'db.php';
+
+$ads = $conn->query("SELECT * FROM ads");
+
+while ($ad = $ads->fetch_assoc()) {
+    echo "<h3>{$ad['title']}</h3>";
+    echo "<button onclick='watchAd({$ad['id']}, {$ad['duration']})'>View Ad</button>";
+}
+?>
+
+<script>
+function watchAd(adId, duration) {
+    let time = duration;
+    let interval = setInterval(() => {
+        time--;
+        console.log("Wait: " + time);
+
+        if (time <= 0) {
+            clearInterval(interval);
+            window.location = "reward.php?ad_id=" + adId;
+        }
+    }, 1000);
+}
+</script>
+<?php
+session_start();
+include 'db.php';
+
+$user_id = $_SESSION['user'];
+$ad_id = $_GET['ad_id'];
+
+$ad = $conn->query("SELECT * FROM ads WHERE id=$ad_id")->fetch_assoc();
+
+$conn->query("UPDATE users SET balance = balance + {$ad['reward']} WHERE id=$user_id");
+
+echo "Reward Added!";
+?>
+<form method="POST">
+<input name="amount" placeholder="Amount">
+<input name="gcash" placeholder="GCash Number">
+<button>Request Withdrawal</button>
+</form>
+<?php
+include '../db.php';
+
+if ($_POST) {
+    $title = $_POST['title'];
+    $url = $_POST['url'];
+    $reward = $_POST['reward'];
+    $duration = $_POST['duration'];
+
+    $conn->query("INSERT INTO ads (title, url, reward, duration)
+                  VALUES ('$title','$url','$reward','$duration')");
+}
+?>
+
+<form method="POST">
+<input name="title" placeholder="Ad Title">
+<input name="url" placeholder="Ad URL">
+<input name="reward" placeholder="Reward">
+<input name="duration" placeholder="Seconds">
+<button>Add Ad</button>
+</form>
